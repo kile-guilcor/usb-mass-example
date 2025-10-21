@@ -209,11 +209,61 @@ static void setup_disk(void)
 	return;
 }
 
+static void write_file(void)
+{
+	struct fs_file_t file;
+	int rc;
+	const char *file_path;
+	const char *text_content = "Hello from Zephyr!\nThis is a test file written to the filesystem.\n";
+
+	/* Determine the file path based on the enabled filesystem */
+	if (IS_ENABLED(CONFIG_DISK_DRIVER_RAM)) {
+		file_path = "/RAM:/test.txt";
+	} else if (IS_ENABLED(CONFIG_DISK_DRIVER_SDMMC)) {
+		file_path = "/SD:/test.txt";
+	} else if (IS_ENABLED(CONFIG_DISK_DRIVER_FLASH)) {
+		file_path = "/NAND:/test.txt";
+	} else {
+		file_path = "/lfs/test.txt";
+	}
+
+	fs_file_t_init(&file);
+
+	/* Open file for writing */
+	rc = fs_open(&file, file_path, FS_O_CREATE | FS_O_WRITE);
+	if (rc < 0) {
+		LOG_ERR("Failed to open file: %s (error: %d)", file_path, rc);
+		return;
+	}
+
+	printk("File opened: %s\n", file_path);
+
+	/* Write text content to file */
+	ssize_t written = fs_write(&file, text_content, strlen(text_content));
+	if (written < 0) {
+		LOG_ERR("Failed to write to file (error: %zd)", written);
+		fs_close(&file);
+		return;
+	}
+
+	printk("Wrote %zd bytes to file\n", written);
+
+	/* Close the file */
+	rc = fs_close(&file);
+	if (rc < 0) {
+		LOG_ERR("Failed to close file (error: %d)", rc);
+		return;
+	}
+
+	LOG_INF("File written successfully: %s", file_path);
+}
+
 int main(void)
 {
 	int ret;
 
 	setup_disk();
+	write_file();
 
 #if defined(CONFIG_USB_DEVICE_STACK_NEXT)
 	ret = enable_usb_device_next();
